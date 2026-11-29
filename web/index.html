@@ -31,6 +31,9 @@ h1 b{color:var(--accent);font-weight:700}
 .stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;max-width:100%}
 .stage video{width:100%;height:100%;display:block;background:#000}
 video::cue{font-family:var(--ui);font-size:var(--cue);font-weight:500;line-height:1.35;color:#fff;background:var(--cuebg)}
+.ap{position:absolute;top:12px;left:12px;z-index:2;width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff}
+.ap:hover{background:rgba(0,0,0,.65)}
+.ap[aria-busy="true"]{color:var(--accent)}
 .drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
   text-align:center;padding:24px;border:2px dashed var(--line);border-radius:14px;color:var(--dim);cursor:pointer;background:var(--bg)}
 .drop strong{color:var(--fg);font-size:18px;font-weight:700;text-wrap:balance}
@@ -55,7 +58,7 @@ input[type=range]{accent-color:var(--accent);width:120px}
 .aud{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--warn)}
 .aud.ok{color:var(--fg)}
 .aud span{flex:1 1 18rem;min-width:0;overflow-wrap:anywhere}
-#fix{border-color:var(--accent);color:var(--accent);font-weight:700}
+#fix,#fix2{border-color:var(--accent);color:var(--accent);font-weight:700}
 .prog{height:3px;background:var(--line);border-radius:2px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 .notes{color:var(--dim);font-size:13px;margin:0;padding-left:18px}
@@ -75,6 +78,7 @@ footer a{color:var(--dim)}
 
   <div class="stage" id="stage">
     <video id="v" controls playsinline x-webkit-airplay="allow"></video>
+    <button class="ap" id="ap" hidden data-i18n-aria="airplay" data-i18n-title="airplay"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 17H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2"/><path d="M12 14l5 6H7z" fill="currentColor"/></svg></button>
     <label class="drop" id="drop" for="fv">
       <strong data-i18n="dropTitle"></strong>
       <span data-i18n="dropText"></span>
@@ -114,13 +118,11 @@ footer a{color:var(--dim)}
     <div class="grp">
       <label class="lbl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bgc" checked> <span data-i18n="subBg"></span></label>
     </div>
-    <div class="grp">
-      <button id="cast" hidden style="display:inline-flex;gap:7px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 17H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2"/><path d="M12 14l5 6H7z" fill="currentColor"/></svg><span id="castl" data-i18n="cast"></span></button>
-    </div>
   </div>
   <div class="aud" id="aud" hidden>
     <span id="audt" role="status"></span>
     <button id="fix" hidden></button>
+    <button id="fix2" hidden></button>
   </div>
   <div class="status" id="st" role="status"></div>
 

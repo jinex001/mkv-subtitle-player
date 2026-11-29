@@ -40,7 +40,8 @@
       fixAudio: 'Fix sound', fixCancel: 'Cancel', audioNote: 'This audio ({codec}) can’t be played here, so there’s no sound.',
       audioWeb: 'This audio ({codec}) can’t be played in the browser, so there’s no sound. The Mac app can fix it, or convert it with ffmpeg: ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: 'Fixing the sound… {p}%', fixDone: 'Sound fixed. Saved as {file}.', fixFail: 'Couldn’t fix the sound: {msg}',
-      needFfmpeg: 'Fixing the sound needs ffmpeg. Install it in Terminal with: brew install ffmpeg',
+      needFfmpeg: 'This needs ffmpeg. Install it in Terminal with: brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: 'Preparing for AirPlay… {p}%', apReady: 'Opened in QuickTime Player. Click the AirPlay button there and choose your TV.', apFail: 'Couldn’t prepare for AirPlay: {msg}',
     },
     ko: {
       appName: 'MKV 자막 플레이어', appNameHtml: 'MKV <b>자막</b> 플레이어',
@@ -76,7 +77,8 @@
       fixAudio: '소리 고치기', fixCancel: '취소', audioNote: '이 음성 형식({codec})은 여기서 재생할 수 없어서 소리가 안 나요.',
       audioWeb: '이 음성 형식({codec})은 브라우저에서 재생할 수 없어서 소리가 안 나요. 맥 앱에서 고치거나 ffmpeg로 바꿔 보세요: ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: '소리 고치는 중… {p}%', fixDone: '소리를 고쳤어요. {file}로 저장했어요.', fixFail: '소리를 고치지 못했어요: {msg}',
-      needFfmpeg: '소리를 고치려면 ffmpeg가 필요해요. 터미널에서 설치하세요: brew install ffmpeg',
+      needFfmpeg: 'ffmpeg가 필요해요. 터미널에서 설치하세요: brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: 'AirPlay 준비 중… {p}%', apReady: 'QuickTime Player에서 열었어요. 거기서 AirPlay 버튼을 눌러 TV를 고르세요.', apFail: 'AirPlay를 준비하지 못했어요: {msg}',
     },
     ja: {
       appName: 'MKV字幕プレーヤー', appNameHtml: 'MKV<b>字幕</b>プレーヤー',
@@ -112,7 +114,8 @@
       fixAudio: '音声を修正', fixCancel: 'キャンセル', audioNote: 'この音声形式（{codec}）はここでは再生できないため、音が出ません。',
       audioWeb: 'この音声形式（{codec}）はブラウザで再生できないため、音が出ません。Macアプリで修正するか、ffmpegで変換してください：ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: '音声を修正中… {p}%', fixDone: '音声を修正しました。{file} として保存しました。', fixFail: '音声を修正できませんでした：{msg}',
-      needFfmpeg: '音声の修正にはffmpegが必要です。ターミナルでインストールしてください：brew install ffmpeg',
+      needFfmpeg: 'ffmpegが必要です。ターミナルでインストールしてください：brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: 'AirPlayの準備中… {p}%', apReady: 'QuickTime Playerで開きました。そこでAirPlayボタンを押してテレビを選んでください。', apFail: 'AirPlayの準備ができませんでした：{msg}',
     },
     'zh-Hans': {
       appName: 'MKV 字幕播放器', appNameHtml: 'MKV <b>字幕</b>播放器',
@@ -148,7 +151,8 @@
       fixAudio: '修复声音', fixCancel: '取消', audioNote: '此音频格式（{codec}）无法在这里播放，所以没有声音。',
       audioWeb: '此音频格式（{codec}）无法在浏览器中播放，所以没有声音。可以用 Mac 应用修复，或用 ffmpeg 转换：ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: '正在修复声音… {p}%', fixDone: '声音已修复，已保存为 {file}。', fixFail: '无法修复声音：{msg}',
-      needFfmpeg: '修复声音需要 ffmpeg。请在终端中安装：brew install ffmpeg',
+      needFfmpeg: '需要 ffmpeg。请在终端中安装：brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: '正在准备 AirPlay… {p}%', apReady: '已在 QuickTime Player 中打开。请在那里点按 AirPlay 按钮并选择电视。', apFail: '无法准备 AirPlay：{msg}',
     },
     'zh-Hant': {
       appName: 'MKV 字幕播放器', appNameHtml: 'MKV <b>字幕</b>播放器',
@@ -184,7 +188,8 @@
       fixAudio: '修正聲音', fixCancel: '取消', audioNote: '這種音訊格式（{codec}）無法在這裡播放，所以沒有聲音。',
       audioWeb: '這種音訊格式（{codec}）無法在瀏覽器中播放，所以沒有聲音。可以用 Mac App 修正，或用 ffmpeg 轉換：ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: '正在修正聲音… {p}%', fixDone: '聲音已修正，已儲存為 {file}。', fixFail: '無法修正聲音：{msg}',
-      needFfmpeg: '修正聲音需要 ffmpeg。請在終端機中安裝：brew install ffmpeg',
+      needFfmpeg: '需要 ffmpeg。請在終端機中安裝：brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: '正在準備 AirPlay… {p}%', apReady: '已在 QuickTime Player 中開啟。請在那裡點按 AirPlay 按鈕並選擇電視。', apFail: '無法準備 AirPlay：{msg}',
     },
     es: {
       appName: 'Reproductor de subtítulos MKV', appNameHtml: 'Reproductor de <b>subtítulos</b> MKV',
@@ -220,7 +225,8 @@
       fixAudio: 'Arreglar sonido', fixCancel: 'Cancelar', audioNote: 'Este formato de audio ({codec}) no se puede reproducir aquí, por eso no hay sonido.',
       audioWeb: 'Este formato de audio ({codec}) no se puede reproducir en el navegador, por eso no hay sonido. La app de Mac puede arreglarlo, o conviértelo con ffmpeg: ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: 'Arreglando el sonido… {p} %', fixDone: 'Sonido arreglado. Guardado como {file}.', fixFail: 'No se pudo arreglar el sonido: {msg}',
-      needFfmpeg: 'Para arreglar el sonido hace falta ffmpeg. Instálalo en Terminal con: brew install ffmpeg',
+      needFfmpeg: 'Hace falta ffmpeg. Instálalo en Terminal con: brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: 'Preparando para AirPlay… {p} %', apReady: 'Abierto en QuickTime Player. Pulsa allí el botón de AirPlay y elige tu TV.', apFail: 'No se pudo preparar para AirPlay: {msg}',
     },
     pt: {
       appName: 'Player de legendas MKV', appNameHtml: 'Player de <b>legendas</b> MKV',
@@ -256,7 +262,8 @@
       fixAudio: 'Corrigir som', fixCancel: 'Cancelar', audioNote: 'Este formato de áudio ({codec}) não pode ser reproduzido aqui, por isso não há som.',
       audioWeb: 'Este formato de áudio ({codec}) não pode ser reproduzido no navegador, por isso não há som. O app para Mac pode corrigir, ou converta com ffmpeg: ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: 'Corrigindo o som… {p}%', fixDone: 'Som corrigido. Salvo como {file}.', fixFail: 'Não foi possível corrigir o som: {msg}',
-      needFfmpeg: 'Para corrigir o som é preciso o ffmpeg. Instale no Terminal com: brew install ffmpeg',
+      needFfmpeg: 'É preciso o ffmpeg. Instale no Terminal com: brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: 'Preparando para AirPlay… {p}%', apReady: 'Aberto no QuickTime Player. Clique ali no botão AirPlay e escolha sua TV.', apFail: 'Não foi possível preparar para AirPlay: {msg}',
     },
     de: {
       appName: 'MKV-Untertitel-Player', appNameHtml: 'MKV-<b>Untertitel</b>-Player',
@@ -292,7 +299,8 @@
       fixAudio: 'Ton reparieren', fixCancel: 'Abbrechen', audioNote: 'Dieses Tonformat ({codec}) kann hier nicht abgespielt werden, deshalb gibt es keinen Ton.',
       audioWeb: 'Dieses Tonformat ({codec}) kann im Browser nicht abgespielt werden, deshalb gibt es keinen Ton. Die Mac-App kann es reparieren, oder wandle es mit ffmpeg um: ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: 'Ton wird repariert … {p} %', fixDone: 'Ton repariert. Gespeichert als {file}.', fixFail: 'Ton konnte nicht repariert werden: {msg}',
-      needFfmpeg: 'Zum Reparieren des Tons wird ffmpeg gebraucht. Im Terminal installieren mit: brew install ffmpeg',
+      needFfmpeg: 'Dafür wird ffmpeg gebraucht. Im Terminal installieren mit: brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: 'Wird für AirPlay vorbereitet … {p} %', apReady: 'In QuickTime Player geöffnet. Klicke dort auf die AirPlay-Taste und wähle deinen Fernseher.', apFail: 'AirPlay konnte nicht vorbereitet werden: {msg}',
     },
     fr: {
       appName: 'Lecteur de sous-titres MKV', appNameHtml: 'Lecteur de <b>sous-titres</b> MKV',
@@ -328,7 +336,8 @@
       fixAudio: 'Réparer le son', fixCancel: 'Annuler', audioNote: 'Ce format audio ({codec}) ne peut pas être lu ici, d’où l’absence de son.',
       audioWeb: 'Ce format audio ({codec}) ne peut pas être lu dans le navigateur, d’où l’absence de son. L’app Mac peut le réparer, ou convertissez-le avec ffmpeg : ffmpeg -i in.mkv -map 0 -c copy -c:a aac out.mkv',
       fixing: 'Réparation du son… {p} %', fixDone: 'Son réparé. Enregistré sous {file}.', fixFail: 'Impossible de réparer le son : {msg}',
-      needFfmpeg: 'Pour réparer le son, ffmpeg est nécessaire. Installez-le dans le Terminal avec : brew install ffmpeg',
+      needFfmpeg: 'ffmpeg est nécessaire. Installez-le dans le Terminal avec : brew install ffmpeg',
+      airplay: 'AirPlay', apPreparing: 'Préparation pour AirPlay… {p} %', apReady: 'Ouvert dans QuickTime Player. Cliquez-y sur le bouton AirPlay et choisissez votre TV.', apFail: 'Impossible de préparer pour AirPlay : {msg}',
     },
   };
 

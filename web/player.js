@@ -347,7 +347,7 @@ async function scanMKV(file, gen) {
 let codecNote = '';
 function report(tracks) {
   const vid = tracks.filter(x => x.type === 1).map(x => x.codec), aud = tracks.filter(x => x.type === 2).map(x => x.codec);
-  if (curVideo) curVideo.audio = aud[0];
+  if (curVideo) { curVideo.audio = aud[0]; curVideo.video = vid[0]; }
   const img = tracks.filter(x => x.type === 0x11 && !/^S_TEXT/.test(x.codec)).length;
   const txt = tracks.filter(x => x.type === 0x11 && /^S_TEXT/.test(x.codec)).length;
   codecNote = t('codecs', { v: vid.join(', ') || t('none'), a: aud.join(', ') || t('none') });
@@ -359,45 +359,70 @@ function report(tracks) {
 
 /* ---------- audio the engine can't decode (AC-3, E-AC-3, DTS, TrueHD) ---------- */
 const BAD_AUDIO = [[/^(A_AC3|ac-3)$/i, 'AC-3'], [/^(A_EAC3|ec-3)$/i, 'E-AC-3'], [/^(A_DTS|dts[a-z])/i, 'DTS'], [/^(A_TRUEHD|A_MLP|mlpa)/i, 'TrueHD']];
-let curVideo = null, fixing = false, resumeAt = null;
+let curVideo = null, busy = false, resumeAt = null, rowA = null, rowB = null;
+// the notice row under the video: text plus up to two buttons
 function showAud(text, opts) {
   const o = opts || {};
   $('aud').hidden = !text; $('aud').classList.toggle('ok', !!o.ok);
   $('audt').textContent = text || '';
-  $('fix').hidden = !o.button; $('fix').textContent = o.button || '';
+  $('fix').hidden = !o.button; $('fix').textContent = o.button || ''; rowA = o.onA || null;
+  $('fix2').hidden = !o.button2; $('fix2').textContent = o.button2 || ''; rowB = o.onB || null;
 }
+$('fix').onclick = () => { if (rowA) rowA(); };
+$('fix2').onclick = () => { if (rowB) rowB(); };
 function checkAudio(codecs) {
-  const list = codecs.filter(Boolean);
-  // only a problem when no audio track is playable (the browser plays the first one)
-  const first = list[0]; if (!first) return;
+  const first = codecs.filter(Boolean)[0]; if (!first) return; // the engine plays the first audio track
   const bad = BAD_AUDIO.find(([re]) => re.test(first));
   if (!bad) return;
-  if (MAC && MAC.fixAudio && curVideo && curVideo.path) showAud(t('audioNote', { codec: bad[1] }), { button: t('fixAudio') });
+  if (MAC && MAC.fixAudio && curVideo && curVideo.path) showAud(t('audioNote', { codec: bad[1] }), { button: t('fixAudio'), onA: fixSound });
   else showAud(t('audioWeb', { codec: bad[1] }));
 }
-$('fix').onclick = async () => {
-  if (fixing) { MAC.fixCancel(); return; }
-  if (!curVideo || !curVideo.path) return;
-  fixing = true;
-  const orig = curVideo.path, at = v.currentTime;
-  v.pause();
-  showAud(t('fixing', { p: 0 }), { button: t('fixCancel'), ok: true });
+// an ffmpeg job in the Mac app, with progress and a Cancel button in the notice row
+async function runJob(progressKey, start) {
+  busy = true; v.pause();
+  showAud(t(progressKey, { p: 0 }), { ok: true, button: t('fixCancel'), onA: () => MAC.cancelJob() });
   let r;
-  try { r = await MAC.fixAudio(orig, p => { if (fixing) $('audt').textContent = t('fixing', { p }); }); }
+  try { r = await start(p => { if (busy) $('audt').textContent = t(progressKey, { p }); }); }
   catch (e) { r = { ok: false, error: e.message }; }
-  fixing = false;
+  busy = false;
+  return r;
+}
+async function fixSound() {
+  if (busy || !curVideo || !curVideo.path) return;
+  const orig = curVideo.path, at = v.currentTime;
+  const r = await runJob('fixing', prog => MAC.fixAudio(orig, prog));
   if (r.ok) {
     resumeAt = at;
     await openPaths([r.out, ...MAC.sidecars(orig)]);
     showAud(t('fixDone', { file: r.out.split('/').pop() }), { ok: true });
-  } else if (r.error === 'cancelled') {
-    checkAudio([curVideo.audio]);
-  } else if (r.error === 'noffmpeg') {
-    showAud(t('needFfmpeg'), { button: t('fixAudio') });
-  } else {
-    showAud(t('fixFail', { msg: r.error }), { button: t('fixAudio') });
-  }
-};
+  } else if (r.error === 'cancelled') { showAud(''); checkAudio([curVideo.audio]); }
+  else if (r.error === 'noffmpeg') showAud(t('needFfmpeg'), { button: t('fixAudio'), onA: fixSound });
+  else showAud(t('fixFail', { msg: r.error }), { button: t('fixAudio'), onA: fixSound });
+}
+
+/* ---------- AirPlay (Mac app): copy into an MP4 and open it in QuickTime Player, which can AirPlay ---------- */
+function srtOf(sub) {
+  const tc = x => { const ms = Math.max(0, Math.round(x * 1000)); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+  return sub.cues.slice().sort((a, b) => a.s - b.s)
+    .map((c, i) => `${i + 1}\n${tc(c.s + offset)} --> ${tc(c.e + offset)}\n${decodeEnt(c.t.replace(/<(?!\/?[ibu]>)[^>]*>/gi, ''))}\n`).join('\n');
+}
+async function airplay() {
+  if (busy) { MAC.cancelJob(); return; }
+  if (!curVideo || !curVideo.path) { status(t('castNeedVideo'), true); return; }
+  // all text subtitles go in as tracks, the one on screen first; timing offset included
+  const order = active >= 0 ? [subs[active], ...subs.filter((s, i) => i !== active)] : subs.slice();
+  const list = order.filter(s => s && s.cues.length).map(s => ({ srt: srtOf(s), lang: iso1(s.lang) }));
+  const opts = { input: curVideo.path, video: curVideo.video, audio: curVideo.audio, subs: list, burn: false,
+    at: v.currentTime, duration: isFinite(v.duration) ? v.duration : 0 };
+  $('ap').setAttribute('aria-busy', 'true');
+  const r = await runJob('apPreparing', prog => MAC.airplay(opts, prog));
+  $('ap').removeAttribute('aria-busy');
+  if (r.ok) showAud(t('apReady'), { ok: true });
+  else if (r.error === 'cancelled') { showAud(''); checkAudio([curVideo.audio]); }
+  else if (r.error === 'noffmpeg') showAud(t('needFfmpeg'));
+  else showAud(t('apFail', { msg: r.error }));
+}
 
 /* ---------- subtitles inside MP4 / MOV (ISO BMFF: tx3g "mov_text" and wvtt) ---------- */
 // walk boxes inside a byte range of an in-memory buffer
@@ -547,9 +572,10 @@ async function openFiles(files) {
       const have = new Set(subFiles.map(f => f.name.toLowerCase()));
       for (const sp of MAC.sidecars(vpath)) { const pf = new PathFile(sp); if (!have.has(pf.name.toLowerCase())) subFiles.push(pf); }
     }
-    if (fixing) MAC.fixCancel();
+    if (busy) MAC.cancelJob();
     curVideo = { path: vpath, name: vid.name };
     showAud('');
+    if (MAC && MAC.airplay) $('ap').hidden = !vpath;
     v.src = videoURL; $('drop').hidden = true;
     if (resumeAt != null) { const at = resumeAt; resumeAt = null; v.addEventListener('loadedmetadata', () => { v.currentTime = at; }, { once: true }); }
     document.title = vid.name.replace(/\.[^.]+$/, '') + ' · ' + t('appName');
@@ -607,9 +633,8 @@ document.addEventListener('keydown', e => {
 renderChips();
 
 /* ---------- send to TV (browser only): Safari = AirPlay, Chrome = Remote Playback ---------- */
-const cast = $('cast'), castl = $('castl');
+const cast = $('ap');
 if (!MAC && window.WebKitPlaybackTargetAvailabilityEvent) {
-  castl.textContent = 'AirPlay';
   v.addEventListener('webkitplaybacktargetavailabilitychanged', e => { cast.hidden = e.availability !== 'available'; });
   v.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => status(t(v.webkitCurrentPlaybackTargetIsWireless ? 'airplayOn' : 'airplayOff')));
   cast.onclick = () => { try { v.webkitShowPlaybackTargetPicker(); } catch (e) { status(t('airplayFail'), true); } };
@@ -625,6 +650,7 @@ if (!MAC && window.WebKitPlaybackTargetAvailabilityEvent) {
 
 /* ---------- Mac app hooks ---------- */
 if (MAC) {
+  if (MAC.airplay) $('ap').onclick = airplay;
   MAC.on('open-paths', p => openPaths(p));
   MAC.on('menu-open', async () => { const p = await MAC.pick('video'); if (p.length) openPaths(p); });
   MAC.on('menu-sub', async () => { const p = await MAC.pick('sub'); if (p.length) openPaths(p); });

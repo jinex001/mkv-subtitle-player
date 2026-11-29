@@ -1,8 +1,14 @@
-// 페이지가 쓸 수 있는 맥 기능만 골라서 열어 줌 (파일 읽기, 같은 이름 자막 찾기, 열기 창)
+// The Mac features the page may use: reading files, finding subtitle files next to a movie, open dialogs, ffmpeg jobs
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+
+function job(channel, arg, onProgress) {
+  const h = (e, pct) => { try { onProgress(pct); } catch (err) { /* page reloaded */ } };
+  ipcRenderer.on('job-progress', h);
+  return ipcRenderer.invoke(channel, arg).finally(() => ipcRenderer.removeListener('job-progress', h));
+}
 
 contextBridge.exposeInMainWorld('mac', {
   pathFor: f => { try { return webUtils.getPathForFile(f) || ''; } catch (e) { return ''; } },
@@ -23,12 +29,9 @@ contextBridge.exposeInMainWorld('mac', {
     } catch (e) { return []; }
   },
   pick: kind => ipcRenderer.invoke('pick', kind),
-  // re-encode the audio to AAC with the user's ffmpeg; onProgress gets 0–99
-  fixAudio: (p, onProgress) => {
-    const h = (e, pct) => { try { onProgress(pct); } catch (err) { /* page reloaded */ } };
-    ipcRenderer.on('fix-progress', h);
-    return ipcRenderer.invoke('fix-audio', p).finally(() => ipcRenderer.removeListener('fix-progress', h));
-  },
-  fixCancel: () => ipcRenderer.send('fix-cancel'),
+  // ffmpeg jobs (fix sound, AirPlay copy); onProgress gets 0–99
+  fixAudio: (p, onProgress) => job('fix-audio', p, onProgress),
+  airplay: (opts, onProgress) => job('airplay-prepare', opts, onProgress),
+  cancelJob: () => ipcRenderer.send('job-cancel'),
   on: (ch, fn) => ipcRenderer.on(ch, (e, a) => fn(a)),
 });
