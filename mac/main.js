@@ -189,7 +189,118 @@ function openInQuickTime(file, at) {
 }
 
 ipcMain.on('job-cancel', cancelJob);
-app.on('before-quit', cancelJob);
+
+/* ---------- Captions from speech: whisper.cpp, run on the Mac, 60-second pieces from where the viewer is ---------- */
+const MODEL = { file: 'ggml-small.bin', url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin', min: 400e6 };
+const CHUNK = 60;
+function findWhisper() {
+  const dirs = ['/opt/homebrew/bin', '/usr/local/bin', '/opt/local/bin', ...(process.env.PATH || '').split(':')];
+  for (const name of ['whisper-cli', 'whisper-cpp']) for (const d of dirs) {
+    const f = path.join(d, name); try { fs.accessSync(f, fs.constants.X_OK); return f; } catch (e) { /* next */ }
+  }
+  return null;
+}
+function runProc(cmd, args, onSpawn) {
+  return new Promise(resolve => {
+    const p = spawn(cmd, args); if (onSpawn) onSpawn(p);
+    let err = '';
+    p.stderr.on('data', d => { err = (err + d).slice(-20000); });
+    p.stdout.on('data', () => {});
+    p.on('error', e => resolve({ code: -1, err: e.message }));
+    p.on('close', code => resolve({ code, err }));
+  });
+}
+// download the speech model once into the app's folder (electron's net follows redirects)
+function downloadModel(dest, onPct, state) {
+  const { net } = require('electron');
+  return new Promise((resolve, reject) => {
+    const part = dest + '.partial';
+    const req = net.request(MODEL.url);
+    state.abort = () => { try { req.abort(); } catch (e) { /* done */ } };
+    req.on('response', res => {
+      if (res.statusCode !== 200) { reject(new Error('HTTP ' + res.statusCode)); return; }
+      const total = +res.headers['content-length'] || 0; let got = 0, last = -1;
+      const out = fs.createWriteStream(part);
+      res.on('data', c => { out.write(c); got += c.length; const p = total ? Math.floor(got / total * 100) : 0; if (p !== last) { last = p; onPct(p); } });
+      res.on('end', () => out.end(() => {
+        if (state.cancelled) { fs.rmSync(part, { force: true }); return reject(new Error('cancelled')); }
+        if (got < MODEL.min) { fs.rmSync(part, { force: true }); return reject(new Error('download incomplete')); }
+        fs.renameSync(part, dest); resolve(dest);
+      }));
+      res.on('error', e => { out.destroy(); fs.rmSync(part, { force: true }); reject(e); });
+    });
+    req.on('error', e => { fs.rmSync(part, { force: true }); reject(e); });
+    req.end();
+  });
+}
+function parseSrt(text, shift) {
+  const out = [];
+  const t = x => { const m = /(\d+):(\d+):(\d+)[,.](\d+)/.exec(x); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000 : 0; };
+  for (const b of text.replace(/\r/g, '').split(/\n\s*\n/)) {
+    const m = /(\d+:\d+:\d+[,.]\d+)\s*-->\s*(\d+:\d+:\d+[,.]\d+)[^\n]*\n([\s\S]*)/.exec(b);
+    if (!m) continue;
+    const body = m[3].trim();
+    if (body && !/^\[.*\]$|^\(.*\)$/.test(body)) out.push({ s: t(m[1]) + shift, e: t(m[2]) + shift, t: body }); // skip [Music] style notes
+  }
+  return out;
+}
+let asr = null;
+ipcMain.handle('asr-start', async (e, o) => {
+  if (asr) { asr.cancelled = true; if (asr.proc) asr.proc.kill('SIGTERM'); if (asr.abort) asr.abort(); }
+  const whisper = findWhisper(), ffmpeg = findFfmpeg();
+  if (!whisper) return { ok: false, error: 'nowhisper' };
+  if (!ffmpeg) return { ok: false, error: 'noffmpeg' };
+  const state = asr = { cancelled: false, focus: o.at || 0, proc: null, abort: null };
+  const send = ev => { if (!e.sender.isDestroyed() && asr === state) e.sender.send('asr-event', ev); };
+  const modelDir = path.join(app.getPath('userData'), 'models'); fs.mkdirSync(modelDir, { recursive: true });
+  const model = path.join(modelDir, MODEL.file);
+  if (!fs.existsSync(model)) {
+    try { await downloadModel(model, p => send({ phase: 'model', pct: p }), state); }
+    catch (err) { if (asr === state) asr = null; return { ok: false, error: state.cancelled ? 'cancelled' : 'model', msg: err.message }; }
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mkvsp-asr-'));
+  const n = Math.max(1, Math.ceil((o.duration || CHUNK) / CHUNK)), done = new Set(), cues = [];
+  const threads = String(Math.max(2, Math.min(8, os.cpus().length - 1)));
+  let lang = null;
+  while (done.size < n && !state.cancelled) {
+    // the piece the viewer is in (or the next one not done yet), then onward, then the start
+    const k0 = Math.min(n - 1, Math.max(0, Math.floor(state.focus / CHUNK)));
+    let k = -1; for (let i = 0; i < n; i++) { const c = (k0 + i) % n; if (!done.has(c)) { k = c; break; } }
+    const wav = path.join(tmp, 'piece.wav'), base = path.join(tmp, 'piece');
+    const a = await runProc(ffmpeg, ['-hide_banner', '-nostdin', '-y', '-ss', String(k * CHUNK), '-t', String(CHUNK), '-i', o.input,
+      '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav], p => { state.proc = p; });
+    if (state.cancelled) break;
+    if (a.code !== 0) { done.add(k); continue; } // no audio in this piece
+    const args = ['-m', model, '-f', wav, '-l', o.translate ? 'auto' : (lang || 'auto'), '-t', threads, '-osrt', '-of', base, '-ml', '84', '-sow'];
+    if (o.translate) args.push('-tr');
+    const w = await runProc(whisper, args, p => { state.proc = p; });
+    if (state.cancelled) break;
+    if (w.code !== 0) { fs.rmSync(tmp, { recursive: true, force: true }); if (asr === state) asr = null; return { ok: false, error: 'whisper', msg: (w.err.trim().split('\n').pop() || '').slice(0, 200) }; }
+    const m = /auto-detected language:\s*([a-z]{2,3})/i.exec(w.err); if (m && !lang) lang = m[1].toLowerCase();
+    let piece = [];
+    try { piece = parseSrt(fs.readFileSync(base + '.srt', 'utf8'), k * CHUNK); } catch (err) { /* nothing said */ }
+    cues.push(...piece); done.add(k);
+    send({ phase: 'cues', cues: piece, pct: Math.floor(done.size / n * 100), lang: o.translate ? 'en' : lang });
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (asr === state) asr = null;
+  if (!cues.length) return { ok: false, error: state.cancelled ? 'cancelled' : 'empty' };
+  // save next to the movie (or in the app's folder) so it opens with the movie next time
+  cues.sort((x, y) => x.s - y.s);
+  const tc = x => { const ms = Math.max(0, Math.round(x * 1000)); const h = Math.floor(ms / 3600000), mi = Math.floor(ms / 60000) % 60, sc = Math.floor(ms / 1000) % 60;
+    return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:${String(sc).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+  const srt = cues.map((c, i) => `${i + 1}\n${tc(c.s)} --> ${tc(c.e)}\n${c.t}\n`).join('\n');
+  const tag = o.translate ? 'en' : (lang || 'und');
+  let dir = path.dirname(o.input);
+  try { fs.accessSync(dir, fs.constants.W_OK); } catch (err) { dir = path.join(app.getPath('userData'), 'Captions'); fs.mkdirSync(dir, { recursive: true }); }
+  const name = path.basename(o.input).replace(/\.[^.]+$/, '') + `.auto.${tag}` + (state.cancelled ? '.partial' : '') + '.srt';
+  const out = path.join(dir, name);
+  fs.writeFileSync(out, srt);
+  return { ok: !state.cancelled, error: state.cancelled ? 'cancelled' : undefined, out, lang: tag };
+});
+ipcMain.on('asr-seek', (e, t) => { if (asr) asr.focus = t; });
+ipcMain.on('asr-cancel', () => { if (asr) { asr.cancelled = true; if (asr.proc) asr.proc.kill('SIGTERM'); if (asr.abort) asr.abort(); } });
+app.on('before-quit', () => { cancelJob(); if (asr) { asr.cancelled = true; if (asr.proc) asr.proc.kill('SIGTERM'); } });
 
 function menu() {
   const T = texts();

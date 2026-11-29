@@ -8,6 +8,9 @@ The app isn't notarized by Apple yet, so macOS blocks it on first launch. After 
 xattr -cr "/Applications/MKV Subtitle Player.app"
 ```
 
+### New in 1.3.0
+- **Captions from speech**: for movies without subtitles, *+ Captions from speech* (end of the subtitle row) transcribes the audio on your Mac with whisper.cpp — in the original language or translated to English. It starts where you are watching and captions appear as they're ready; the result is saved as `Movie.auto.<lang>.srt`. Needs `brew install whisper-cpp`; the speech model (~500 MB) downloads on first use
+
 ### New in 1.2.0
 - **AirPlay**: click the AirPlay icon at the top left of the video. The app makes an MP4 copy with your subtitles as tracks (timing offset included) and opens it in QuickTime Player where you were — choose your TV with QuickTime's AirPlay button. Needs ffmpeg (`brew install ffmpeg`)
 

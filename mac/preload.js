@@ -33,5 +33,13 @@ contextBridge.exposeInMainWorld('mac', {
   fixAudio: (p, onProgress) => job('fix-audio', p, onProgress),
   airplay: (opts, onProgress) => job('airplay-prepare', opts, onProgress),
   cancelJob: () => ipcRenderer.send('job-cancel'),
+  // captions from speech (whisper.cpp): onEvent gets {phase:'model', pct} and {phase:'cues', cues, pct, lang}
+  asr: (opts, onEvent) => {
+    const h = (e, ev) => { try { onEvent(ev); } catch (err) { /* page reloaded */ } };
+    ipcRenderer.on('asr-event', h);
+    return ipcRenderer.invoke('asr-start', opts).finally(() => ipcRenderer.removeListener('asr-event', h));
+  },
+  asrSeek: t => ipcRenderer.send('asr-seek', t),
+  asrCancel: () => ipcRenderer.send('asr-cancel'),
   on: (ch, fn) => ipcRenderer.on(ch, (e, a) => fn(a)),
 });

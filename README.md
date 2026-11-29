@@ -28,6 +28,7 @@ Files open on your device only. Nothing is uploaded, and the page makes no netwo
   Your system languages break near-ties. You can always pick the encoding by hand.
 - **Picks your language**: the interface follows your OS / browser language, and the subtitle track in your language is turned on first
 - **Fix sound** (Mac app): AC-3, E-AC-3, DTS and TrueHD audio can't be played by the browser engine. The app notices, and one click re-encodes just the audio to AAC with your ffmpeg (`brew install ffmpeg`) and continues where you were
+- **Captions from speech** (Mac app): no subtitles? *+ Captions from speech* transcribes the audio on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`brew install whisper-cpp`; the ~500 MB model downloads on first use), in the original language or translated to English. It starts where you are watching, shows captions as they're ready and saves `Movie.auto.<lang>.srt`
 - **AirPlay** (Mac app): the icon at the top left of the video makes an MP4 copy (subtitles included as tracks, timing offset applied) and opens it in QuickTime Player at the same spot — pick your TV with QuickTime's AirPlay button. Needs ffmpeg
 - Subtitle size (scales with the video, also in full screen), timing ±0.25 s, background on/off
 - Shortcuts: `Space` play/pause · `←` `→` 5 s · `Z` `X` timing · `−` `+` size · `F` full screen

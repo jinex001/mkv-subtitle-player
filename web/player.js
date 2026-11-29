@@ -79,6 +79,11 @@ function renderChips() {
   };
   mk(-1, t('off'));
   subs.forEach((s, i) => mk(i, s.label + (s.cues.length ? '' : ' …')));
+  // Mac app: make captions from the speech (whisper.cpp)
+  if (MAC && MAC.asr && curVideo && curVideo.path && !asrSub) {
+    const b = document.createElement('button'); b.className = 'chip asr'; b.textContent = '+ ' + t('asrBtn');
+    b.onclick = asrChoose; box.appendChild(b);
+  }
 }
 let chipT = 0;
 function renderChipsSoft() { if (performance.now() - chipT > 1000) { chipT = performance.now(); renderChips(); } }
@@ -400,6 +405,37 @@ async function fixSound() {
   else showAud(t('fixFail', { msg: r.error }), { button: t('fixAudio'), onA: fixSound });
 }
 
+/* ---------- Captions from speech (Mac app, whisper.cpp) ---------- */
+let asrSub = null;
+function asrChoose() {
+  showAud(t('asrChoose'), { ok: true, button: t('asrOrig'), onA: () => asrStart(false), button2: t('asrEn'), onB: () => asrStart(true) });
+}
+async function asrStart(translate) {
+  if (asrSub || !curVideo || !curVideo.path) return;
+  const video = curVideo;
+  const sub = asrSub = { label: t('asrLabel'), lang: translate ? 'en' : '', cues: [] };
+  addSub(sub); select(subs.indexOf(sub));
+  const cancel = { ok: true, button: t('fixCancel'), onA: () => MAC.asrCancel() };
+  showAud(t('asrRunning', { p: 0 }), cancel);
+  const r = await MAC.asr({ input: video.path, at: v.currentTime, duration: isFinite(v.duration) ? v.duration : 0, translate }, ev => {
+    if (curVideo !== video) return;
+    if (ev.phase === 'model') showAud(t('asrModel', { p: ev.pct }), cancel);
+    else if (ev.phase === 'cues') {
+      if (ev.lang && !sub.lang) { sub.lang = ev.lang; sub.label = t('asrLabel') + ' · ' + langName(ev.lang); }
+      addCues(sub, ev.cues); renderChips();
+      showAud(t('asrRunning', { p: ev.pct }), cancel);
+    }
+  }).catch(e => ({ ok: false, error: e.message }));
+  if (curVideo !== video) return; // another movie was opened meanwhile
+  asrSub = null; renderChips();
+  if (r.ok) showAud(t('asrDone', { file: r.out.split('/').pop() }), { ok: true });
+  else if (r.error === 'cancelled') showAud('');
+  else if (r.error === 'nowhisper') showAud(t('needWhisper'));
+  else if (r.error === 'noffmpeg') showAud(t('needFfmpeg'));
+  else showAud(t('asrFail', { msg: r.msg || r.error }));
+}
+v.addEventListener('seeked', () => { if (asrSub && MAC) MAC.asrSeek(v.currentTime); });
+
 /* ---------- AirPlay (Mac app): copy into an MP4 and open it in QuickTime Player, which can AirPlay ---------- */
 function srtOf(sub) {
   const tc = x => { const ms = Math.max(0, Math.round(x * 1000)); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
@@ -573,8 +609,10 @@ async function openFiles(files) {
       for (const sp of MAC.sidecars(vpath)) { const pf = new PathFile(sp); if (!have.has(pf.name.toLowerCase())) subFiles.push(pf); }
     }
     if (busy) MAC.cancelJob();
+    if (asrSub) { MAC.asrCancel(); asrSub = null; }
     curVideo = { path: vpath, name: vid.name };
     showAud('');
+    renderChips(); // shows the 'captions from speech' button for this movie
     if (MAC && MAC.airplay) $('ap').hidden = !vpath;
     v.src = videoURL; $('drop').hidden = true;
     if (resumeAt != null) { const at = resumeAt; resumeAt = null; v.addEventListener('loadedmetadata', () => { v.currentTime = at; }, { once: true }); }
